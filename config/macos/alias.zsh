@@ -19,6 +19,8 @@ sublime() {
 alias sub="sublime"
 alias subl="sublime"
 
+alias aai="cd /Users/millionfor/Workspace/AI"
+
 # Visual Studio Code
 vscode() {
   local app_bin="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
