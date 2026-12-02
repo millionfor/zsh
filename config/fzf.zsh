@@ -36,6 +36,37 @@ export FZF_PREVIEW_COMMAND="bash ${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh {
 
 # ----------------- fzf-tab 补全样式定制 (下拉菜单形式) -----------------
 zstyle ':completion:complete:*:options' sort false
+# 只拦截空参数的 `vim `：直接打开文件选择器，不经过补全菜单。
+_vim_file_tab() {
+  emulate -L zsh
+  if [[ -n $RBUFFER || ! $LBUFFER =~ '^(vim|nvim)[[:blank:]]+$' ]]; then
+    zle fzf-tab-complete
+    return
+  fi
+  local -a files=(*(N-.))
+  local file
+  if (( ! $#files )); then
+    zle -M '当前目录没有可选文件'
+    return
+  fi
+  if file=$(printf '%s\0' "${files[@]}" | FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= command fzf \
+      --read0 --print0 --height=50% --layout=reverse --no-multi \
+      --preview='bash "${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh" ./{} --pane' \
+      --preview-window=right:50%:wrap:hidden \
+      --bind='focus:transform(bash "${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh" ./{} --action),zero:hide-preview' \
+      --bind='up:up,down:down,tab:accept'); then
+    file=${file%$'\0'}
+    [[ $file == -* || $file == +* ]] && file=./$file
+    LBUFFER+=${(q)file}
+    zle .accept-line
+  else
+    zle reset-prompt
+  fi
+}
+if [[ -o interactive ]]; then
+  zle -N _vim_file_tab
+  bindkey '^I' _vim_file_tab
+fi
 zstyle ':fzf-tab:complete:_zlua:*' query-string input
 zstyle ':completion:*:*:*:*:processes' command "ps -u $USER -o pid,user,comm -w -w"
 zstyle ':fzf-tab:complete:(kill|ps):argument-rest' fzf-preview 'ps --pid=$word -o cmd --no-headers -w -w'

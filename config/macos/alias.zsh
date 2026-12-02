@@ -19,7 +19,7 @@ sublime() {
 alias sub="sublime"
 alias subl="sublime"
 
-alias aai="cd /Users/millionfor/Workspace/AI"
+alias aai="cd /Users/millionfor/Workspace/AI && pi"
 
 # Visual Studio Code
 vscode() {
