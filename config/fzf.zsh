@@ -36,28 +36,40 @@ export FZF_PREVIEW_COMMAND="bash ${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh {
 
 # ----------------- fzf-tab 补全样式定制 (下拉菜单形式) -----------------
 zstyle ':completion:complete:*:options' sort false
-# 只拦截空参数的 `vim `：直接打开文件选择器，不经过补全菜单。
+# `vim ` 或 `vim /目录/` 使用同一个文件选择器，其他情况保留原补全。
 _vim_file_tab() {
   emulate -L zsh
-  if [[ -n $RBUFFER || ! $LBUFFER =~ '^(vim|nvim)[[:blank:]]+$' ]]; then
+  local dir=. editor=${LBUFFER%%[[:blank:]]*}
+  local -a tokens=("${(@z)LBUFFER}")
+  if [[ -z $RBUFFER && $LBUFFER =~ '^(vim|nvim)[[:blank:]]+$' ]]; then
+    : # 默认列出当前目录
+  elif [[ -z $RBUFFER && ( $editor == vim || $editor == nvim ) && $#tokens == 2 && $LBUFFER != *[[:blank:]] ]]; then
+    dir=${(Q)tokens[2]}
+    if [[ $dir != /* || ! -d $dir ]]; then
+      zle fzf-tab-complete
+      return
+    fi
+  else
     zle fzf-tab-complete
     return
   fi
-  local -a files=(*(N-.))
+  local -a files=("$dir"/*(N-.:t))
   local file
   if (( ! $#files )); then
-    zle -M '当前目录没有可选文件'
+    zle -M '该目录没有可选文件'
     return
   fi
-  if file=$(printf '%s\0' "${files[@]}" | FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= command fzf \
+  if file=$(builtin cd -q -- "$dir" || exit 1
+    printf '%s\0' "${files[@]}" | FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= command fzf \
       --read0 --print0 --height=50% --layout=reverse --no-multi \
       --preview='bash "${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh" ./{} --pane' \
       --preview-window=right:50%:wrap:hidden \
       --bind='focus:transform(bash "${ZSH:-$HOME/.config/zsh}/lib/file_preview.sh" ./{} --action),zero:hide-preview' \
       --bind='up:up,down:down,tab:accept'); then
     file=${file%$'\0'}
+    [[ $dir != . ]] && file=${dir%/}/$file
     [[ $file == -* || $file == +* ]] && file=./$file
-    LBUFFER+=${(q)file}
+    LBUFFER="$editor ${(q)file}"
     zle .accept-line
   else
     zle reset-prompt
