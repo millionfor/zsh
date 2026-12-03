@@ -112,6 +112,55 @@ alias nn='npm install && npm run start'
 alias nc='npm cache clean --force'
 alias npp='npm publish --access public'
 
+# 清理当前用户的 Node、pip、Go 和 Homebrew 共享缓存，不扫描项目。
+ncc() (
+  emulate -L zsh
+  builtin cd -q -- "$HOME" || return 1
+  local pm version brew_cache
+  local -a args
+  local -i failed=0
+  for pm in pnpm yarn npm python3 go brew; do
+    if (( ! $+commands[$pm] )); then
+      print -- "跳过 $pm（未安装）"
+      continue
+    fi
+    case $pm in
+      pnpm) args=(store prune) ;;
+      yarn)
+        version=$(command yarn --version) || { failed=1; continue; }
+        args=(cache clean)
+        [[ $version == 1.* ]] || args+=(--mirror)
+        ;;
+      npm) args=(cache clean --force) ;;
+      python3)
+        if ! command python3 -m pip --version >/dev/null 2>&1; then
+          print -- '跳过 pip（未安装）'
+          continue
+        fi
+        args=(-m pip cache purge)
+        ;;
+      go) args=(clean -cache -modcache) ;;
+      brew)
+        # brew cleanup 也会删除旧版本软件；这里只清理下载文件。
+        brew_cache=$(command brew --cache) || { failed=1; continue; }
+        if [[ $brew_cache != /* || $brew_cache == / || $brew_cache == "$HOME" ]]; then
+          print -u2 -- "跳过 brew：缓存路径异常（$brew_cache）"
+          failed=1
+          continue
+        fi
+        print -- "清理 brew 下载缓存：$brew_cache/downloads"
+        if [[ -d $brew_cache/downloads ]]; then
+          command find "$brew_cache/downloads" -type f ! -name '*.incomplete' -delete || failed=1
+        fi
+        continue
+        ;;
+    esac
+    print -- "清理 $pm：$pm ${args[*]}"
+    command "$pm" "${args[@]}" || failed=1
+  done
+  return $failed
+)
+
 # NPM 卸载包
 nu() {
   npm unpublish "$1" --force

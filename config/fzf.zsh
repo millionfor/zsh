@@ -70,10 +70,8 @@ _vim_file_tab() {
     [[ $dir != . ]] && file=${dir%/}/$file
     [[ $file == -* || $file == +* ]] && file=./$file
     LBUFFER="$editor ${(q)file}"
-    zle .accept-line
-  else
-    zle reset-prompt
   fi
+  zle reset-prompt
 }
 if [[ -o interactive ]]; then
   zle -N _vim_file_tab
